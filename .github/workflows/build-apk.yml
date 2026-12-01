@@ -1,0 +1,42 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+
+      - name: Copy web assets to Android assets
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          mkdir -p android/app/src/main/res/drawable
+          cp www/index.html www/styles.css www/app.js www/manifest.json www/service-worker.js www/icon.svg www/icon-192.png www/icon-512.png www/icon-maskable-512.png android/app/src/main/assets/www/
+          cp www/icon-192.png android/app/src/main/res/drawable/ic_launcher.png
+
+      - name: Build Debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Rename and Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daftardari-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

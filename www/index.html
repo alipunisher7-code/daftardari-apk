@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#1F6F5C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="دفترداری">
+<title>دفترداری — حساب‌ها و تراکنش‌ها</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=22">
+<style>
+  /* Critical inline style to guarantee icon size never blows up even before styles.css loads */
+  img.app-brand-img, .app-brand-img {
+    width: 28px !important;
+    height: 28px !important;
+    max-width: 28px !important;
+    max-height: 28px !important;
+    border-radius: 8px !important;
+    object-fit: cover !important;
+    display: inline-block !important;
+    vertical-align: middle !important;
+    flex-shrink: 0 !important;
+  }
+  .brand-logo-wrap img.app-brand-img {
+    width: 56px !important;
+    height: 56px !important;
+    max-width: 56px !important;
+    max-height: 56px !important;
+    border-radius: 14px !important;
+  }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- PIN LOCK SCREEN -->
+<div id="lockScreen" class="lock-screen hidden">
+  <div class="lock-box">
+    <div class="brand-logo-wrap lock-mark">
+      <img src="icon-192.png" alt="دفترداری" width="56" height="56" style="width:56px;height:56px;max-width:56px;max-height:56px;border-radius:14px;object-fit:cover;display:block;" class="app-brand-img">
+    </div>
+    <h2 id="lockTitle">ورود به دفترداری</h2>
+    <p id="lockSub" class="lock-sub">پین ۴ تا ۶ رقمی خود را وارد کن</p>
+
+    <input type="tel" inputmode="numeric" pattern="[0-9]*" id="pinInput1" class="pin-input" maxlength="6" autocomplete="off" placeholder="••••">
+    <input type="tel" inputmode="numeric" pattern="[0-9]*" id="pinInput2" class="pin-input hidden" maxlength="6" autocomplete="off" placeholder="تکرار پین">
+
+    <p id="lockError" class="lock-error hidden">پین اشتباه است</p>
+    <button id="btnPinSubmit" class="btn-primary lock-submit">ورود</button>
+    <button type="button" id="btnBiometricLogin" class="btn-secondary lock-bio-btn hidden">⚡ ورود با اثر انگشت / تشخیص چهره</button>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <h1 class="brand">
+      <img src="icon-192.png" alt="دفترداری" width="28" height="28" style="width:28px;height:28px;max-width:28px;max-height:28px;border-radius:8px;object-fit:cover;display:inline-block;vertical-align:middle;" class="app-brand-img topbar-brand-img">
+      دفترداری
+    </h1>
+    <div class="topbar-actions">
+      <button id="btnThemeToggle" class="icon-btn theme-toggle-btn" aria-label="تغییر تم" title="حالت شب / روز">🌙</button>
+      <button id="btnVoiceTop" class="icon-btn voice-btn-top" aria-label="ثبت صوتی" title="ثبت صوتی">🎙️</button>
+      <button id="btnSyncStatus" class="icon-btn sync-btn-top" aria-label="همگام‌سازی ابری" title="همگام‌سازی ابری"><span id="syncDot" class="sync-dot offline"></span>☁️</button>
+      <button id="btnMenu" class="icon-btn" aria-label="منو" title="پشتیبان‌گیری و تنظیمات">⋮</button>
+    </div>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- DASHBOARD -->
+  <section id="view-dashboard" class="view">
+    <div class="ledger-card balance-card">
+      <div class="currency-picker-wrap">
+        <select id="currencySelector" class="currency-selector" title="واحد پول پیش‌فرض">
+          <option value="IRR">ریال</option>
+          <option value="IRT">تومان</option>
+          <option value="USD">دلار ($)</option>
+          <option value="USDT">تتر (USDT)</option>
+          <option value="GOLD">طلا (گرم ۱۸ عیار)</option>
+        </select>
+      </div>
+      <div class="balance-privacy-header">
+        <p class="eyebrow">مجموع موجودی همه حساب‌ها</p>
+        <button type="button" id="btnToggleBalancePrivacy" class="icon-btn balance-eye-btn" aria-label="پنهان‌سازی موجودی" title="پنهان / نمایان کردن موجودی">👁️</button>
+      </div>
+      <p class="balance-figure" id="totalBalance">••••••</p>
+      <p class="balance-sub" id="totalBalanceSub">ریال</p>
+      <div class="stitch"></div>
+      <div class="month-summary">
+        <div class="ms-item ms-income">
+          <span class="ms-label">درآمد این ماه</span>
+          <span class="ms-value" id="monthIncome">۰</span>
+        </div>
+        <div class="ms-divider"></div>
+        <div class="ms-item ms-expense">
+          <span class="ms-label">هزینهٔ این ماه</span>
+          <span class="ms-value" id="monthExpense">۰</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert for Debts / Due dates -->
+    <div id="dashDebtAlert" class="dash-alert hidden"></div>
+    <div id="dashCheckAlert" class="dash-alert check-alert hidden"></div>
+
+    <!-- Smart Insights & Month-End Forecasting -->
+    <div id="dashSmartInsights" class="smart-insights-card hidden"></div>
+
+    <!-- PWA Installation Banner -->
+    <div id="pwaInstallBanner" class="pwa-install-banner hidden">
+      <div class="pwa-banner-content">
+        <span class="pwa-banner-icon">📲</span>
+        <div class="pwa-banner-text">
+          <strong>نصب وب‌اپلیکیشن دفترداری (PWA)</strong>
+          <small>استفاده آفلاین، فوق‌العاده سریع و بدون نیاز به مرورگر</small>
+        </div>
+      </div>
+      <div class="pwa-banner-actions">
+        <button type="button" class="btn-primary btn-sm" id="btnBannerInstall">نصب مستقیم</button>
+        <button type="button" class="btn-ghost-sm" id="btnBannerDismiss" title="بستن">✕</button>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2>حساب‌ها</h2>
+      <button class="link-btn" data-nav="accounts">مشاهدهٔ همه ←</button>
+    </div>
+    <div id="dashAccounts" class="account-strip"></div>
+
+    <div class="section-head">
+      <h2>آخرین تراکنش‌ها</h2>
+      <button class="link-btn" data-nav="transactions">مشاهدهٔ همه ←</button>
+    </div>
+    <div id="dashTransactions" class="tx-list"></div>
+  </section>
+
+  <!-- ACCOUNTS -->
+  <section id="view-accounts" class="view hidden">
+    <div class="section-head">
+      <h2>حساب‌های بانکی</h2>
+      <button class="btn-primary" id="btnAddAccount">+ حساب جدید</button>
+    </div>
+    <div class="accounts-search-wrap">
+      <input type="text" id="accountSearchInput" class="accounts-search-input" placeholder="🔍 جستجو در نام حساب، بانک یا شماره حساب...">
+    </div>
+    <div id="accountsList" class="accounts-grid"></div>
+    <p id="accountsEmpty" class="empty-state hidden">هنوز هیچ حسابی ثبت نشده. برای شروع، یک حساب اضافه کن.</p>
+  </section>
+
+  <!-- TRANSACTIONS -->
+  <section id="view-transactions" class="view hidden">
+    <div class="section-head">
+      <h2>تراکنش‌ها</h2>
+      <div class="section-actions">
+        <button class="btn-secondary btn-sm" id="btnVoiceTx">🎙️ صوتی</button>
+        <button class="btn-primary" id="btnAddTx">+ تراکنش جدید</button>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <!-- Searchable & Compact Account Picker for Transactions Filter -->
+      <div class="acc-picker-group tx-filter-acc-wrap">
+        <div class="acc-picker-btn tx-filter-btn" id="txFilterAccountBtn" tabindex="0">
+          <span id="txFilterAccountBtnText">همهٔ حساب‌ها</span>
+          <span class="acc-picker-arrow">▾</span>
+        </div>
+        <div class="acc-picker-dropdown tx-filter-dropdown hidden" id="txFilterAccountDropdown">
+          <input type="search" class="acc-picker-search" id="txFilterAccountSearch" placeholder="🔍 جستجوی حساب..." autocomplete="off">
+          <div class="acc-picker-list" id="txFilterAccountList"></div>
+        </div>
+        <select id="filterAccount" class="hidden-select">
+          <option value="all">همهٔ حساب‌ها</option>
+        </select>
+      </div>
+      <select id="filterType">
+        <option value="all">همهٔ انواع</option>
+        <option value="income">واریز / درآمد</option>
+        <option value="expense">برداشت / هزینه</option>
+        <option value="transfer">انتقال بین‌حسابی ⇄</option>
+      </select>
+      <select id="filterCategory"><option value="all">همهٔ دسته‌ها</option></select>
+      <div class="jalali-month-filter">
+        <select id="filterMonthSel"><option value="all">همهٔ ماه‌ها</option></select>
+        <select id="filterYearSel"></select>
+      </div>
+    </div>
+
+    <div id="txList" class="tx-list full"></div>
+    <p id="txEmpty" class="empty-state hidden">تراکنشی با این فیلترها یافت نشد.</p>
+  </section>
+
+  <!-- DEBTS & CONTACTS & CHEQUES -->
+  <section id="view-debts" class="view hidden">
+    <div class="section-head">
+      <h2 id="debtsPageTitle">دفتر حساب اشخاص و چک‌ها</h2>
+      <div class="section-actions">
+        <button class="btn-primary" id="btnAddDebt">+ ثبت بدهی / طلب</button>
+        <button class="btn-primary hidden" id="btnAddCheck">+ ثبت چک جدید</button>
+      </div>
+    </div>
+
+    <!-- Switcher between Debts and Cheques -->
+    <div class="type-toggle view-tab-toggle" style="margin-bottom:12px;">
+      <button type="button" class="type-btn active" id="tabSwitchDebts">👥 بدهی و طلب اشخاص</button>
+      <button type="button" class="type-btn" id="tabSwitchChecks">📑 دفترچه چک صیادی</button>
+    </div>
+
+    <!-- Container for Debts -->
+    <div id="debtsContainer">
+      <div class="debt-summary-grid">
+        <div class="ledger-card debt-card-sum receivable">
+          <span class="debt-sum-label">طلب‌های شما از دیگران</span>
+          <strong id="totalReceivable" class="debt-sum-val">۰</strong>
+        </div>
+        <div class="ledger-card debt-card-sum payable">
+          <span class="debt-sum-label">بدهی‌های شما به دیگران</span>
+          <strong id="totalPayable" class="debt-sum-val">۰</strong>
+        </div>
+      </div>
+      <div class="type-toggle debt-filter-toggle">
+        <button type="button" class="type-btn active" id="debtTabAll" data-debtfilter="all">همه</button>
+        <button type="button" class="type-btn" id="debtTabReceivable" data-debtfilter="receivable">طلب‌ها (بستانکاری)</button>
+        <button type="button" class="type-btn" id="debtTabPayable" data-debtfilter="payable">بدهی‌ها</button>
+      </div>
+      <div id="debtList" class="debt-list"></div>
+      <p id="debtEmpty" class="empty-state hidden">موردی برای نمایش یافت نشد.</p>
+    </div>
+
+    <!-- Container for Cheques -->
+    <div id="checksContainer" class="hidden">
+      <div class="debt-summary-grid">
+        <div class="ledger-card debt-card-sum receivable">
+          <span class="debt-sum-label">چک‌های دریافتی (نزد صندوق)</span>
+          <strong id="totalCheckReceivable" class="debt-sum-val">۰</strong>
+        </div>
+        <div class="ledger-card debt-card-sum payable">
+          <span class="debt-sum-label">چک‌های پرداختی (عهدهٔ شما)</span>
+          <strong id="totalCheckPayable" class="debt-sum-val">۰</strong>
+        </div>
+      </div>
+      <div class="type-toggle debt-filter-toggle">
+        <button type="button" class="type-btn active" id="checkTabAll" data-checkfilter="all">همهٔ چک‌ها</button>
+        <button type="button" class="type-btn" id="checkTabPending" data-checkfilter="pending">در جریان (پاس نشده)</button>
+        <button type="button" class="type-btn" id="checkTabCleared" data-checkfilter="cleared">پاس شده</button>
+        <button type="button" class="type-btn" id="checkTabBounced" data-checkfilter="bounced">برگشتی</button>
+      </div>
+      <div id="checkList" class="check-list"></div>
+      <p id="checkEmpty" class="empty-state hidden">هنوز چکی در سیستم ثبت نشده است.</p>
+    </div>
+  </section>
+
+  <!-- REPORTS & ANALYTICS -->
+  <!-- REPORTS & ANALYTICS -->
+  <section id="view-reports" class="view hidden">
+    <div class="section-head">
+      <h2>گزارش و تحلیل مالی</h2>
+      <button class="btn-secondary btn-sm" id="btnExportCsv" title="دانلود فایل اکسل">📊 خروجی اکسل (CSV)</button>
+    </div>
+
+    <!-- Filter Controls Card -->
+    <div class="ledger-card report-filters-card">
+      <div class="report-filter-row">
+        <label class="report-filter-label">
+          <span>حساب:</span>
+          <select id="reportAccountSel">
+            <option value="all">همهٔ حساب‌ها</option>
+          </select>
+        </label>
+        <div class="report-mode-toggle">
+          <button type="button" class="type-btn active" id="btnReportModeMonth">ماهانه</button>
+          <button type="button" class="type-btn" id="btnReportModeRange">بازه زمانی دقیق</button>
+        </div>
+      </div>
+
+      <!-- Mode 1: Jalali Month & Year -->
+      <div id="reportMonthPickerWrap" class="jalali-month-filter month-picker">
+        <select id="reportMonthSel"></select>
+        <select id="reportYearSel"></select>
+      </div>
+
+      <!-- Mode 2: Custom Jalali Date Range & Presets -->
+      <div id="reportRangePickerWrap" class="report-range-picker hidden">
+        <div class="range-presets">
+          <button type="button" class="chip" data-range-preset="today">امروز</button>
+          <button type="button" class="chip" data-range-preset="week">۷ روز اخیر</button>
+          <button type="button" class="chip" data-range-preset="month30">۳۰ روز اخیر</button>
+          <button type="button" class="chip" data-range-preset="thisMonth">ماه جاری</button>
+          <button type="button" class="chip" data-range-preset="year">امسال</button>
+        </div>
+        <div class="range-inputs-container">
+          <div class="range-col">
+            <span class="range-label">از تاریخ:</span>
+            <div class="date-select-row">
+              <select id="reportFromY"></select>
+              <select id="reportFromM"></select>
+              <select id="reportFromD"></select>
+            </div>
+          </div>
+          <div class="range-col">
+            <span class="range-label">تا تاریخ:</span>
+            <div class="date-select-row">
+              <select id="reportToY"></select>
+              <select id="reportToM"></select>
+              <select id="reportToD"></select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Totals Card -->
+    <div class="ledger-card">
+      <div class="report-totals">
+        <div class="rt income">
+          <span>مجموع درآمد</span>
+          <strong id="reportIncomeTotal">۰</strong>
+        </div>
+        <div class="rt expense">
+          <span>مجموع هزینه</span>
+          <strong id="reportExpenseTotal">۰</strong>
+        </div>
+        <div class="rt net">
+          <span>تراز خالص</span>
+          <strong id="reportNetTotal">۰</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Advanced Analytical Metrics Card -->
+    <div class="ledger-card report-metrics-card">
+      <div class="metric-item">
+        <span class="metric-title">میانگین هزینه روزانه</span>
+        <strong class="metric-val" id="reportMetricDailyAvg">۰</strong>
+      </div>
+      <div class="metric-item">
+        <span class="metric-title">نرخ پس‌انداز</span>
+        <strong class="metric-val" id="reportMetricSavingsRate">۰٪</strong>
+      </div>
+      <div class="metric-item">
+        <span class="metric-title">بزرگترین قلم هزینه</span>
+        <strong class="metric-val" id="reportMetricTopExpense">۰</strong>
+      </div>
+      <div class="metric-item">
+        <span class="metric-title">تعداد تراکنش‌ها</span>
+        <strong class="metric-val" id="reportMetricTxCount">۰ مورد</strong>
+      </div>
+    </div>
+
+    <!-- Chart: Category Donut & Trends -->
+    <div class="ledger-card analytics-card">
+      <div class="section-head" style="margin-bottom:8px;">
+        <h3 class="sub-head" style="margin:0;">نمودار سهم دسته‌ها</h3>
+        <div class="cat-chart-toggle">
+          <button type="button" class="type-btn-xs active" id="btnCatChartExpense">هزینه‌ها</button>
+          <button type="button" class="type-btn-xs" id="btnCatChartIncome">درآمدها</button>
+        </div>
+      </div>
+      <div id="chartDonutContainer" class="chart-donut-wrap">
+        <svg id="chartDonutSvg" viewBox="0 0 200 200" class="donut-svg"></svg>
+        <div id="chartDonutLegend" class="chart-legend"></div>
+      </div>
+    </div>
+
+    <!-- Budgeting Section (Visible in Month Mode) -->
+    <div class="ledger-card budget-section" id="reportBudgetSection">
+      <div class="section-head" style="margin-bottom:12px;">
+        <h3 class="sub-head" style="margin:0;">بودجه‌بندی هوشمند دسته‌ها</h3>
+        <button class="link-btn" id="btnManageBudgets">+ تعیین سقف</button>
+      </div>
+      <div id="budgetProgressList" class="budget-list"></div>
+      <p id="budgetEmpty" class="menu-note">سقفی برای هزینه‌های این ماه مشخص نشده است.</p>
+    </div>
+
+    <h3 class="sub-head" id="reportCategoryBarsTitle">هزینه به تفکیک دسته</h3>
+    <div id="reportCategoryBars" class="category-bars"></div>
+    <p id="reportEmpty" class="empty-state hidden">در این بازه زمانی تراکنشی ثبت نشده است.</p>
+  </section>
+
+  <!-- SMS IMPORT -->
+  <section id="view-sms" class="view hidden">
+    <div class="section-head">
+      <h2>ثبت از پیامک بانکی</h2>
+    </div>
+
+    <!-- Native Android Auto-SMS Control Card (Visible in APK) -->
+    <div id="nativeSmsControlCard" class="ledger-card native-sms-card hidden">
+      <div class="native-sms-header">
+        <strong>📲 خواندن خودکار پیامک بانکی (نسخه اندروید)</strong>
+        <span id="nativeSmsPermBadge" class="native-perm-badge">بررسی مجوز...</span>
+      </div>
+
+      <div id="nativeSmsPermWrap" class="hidden" style="margin:8px 0;">
+        <p class="menu-note" style="margin:0 0 6px;">برای خواندن خودکار پیامک‌های بانکی، مجوز دسترسی به پیامک را فعال کنید:</p>
+        <button type="button" class="btn-primary full" id="btnGrantSmsPerm">🔓 اعطای دسترسی خواندن پیامک</button>
+      </div>
+
+      <div id="nativeSmsSettingsWrap">
+        <label style="display:block;font-size:12px;font-weight:700;margin:8px 0 4px;">روش ثبت خودکار پیامک‌های جدید:</label>
+        <select id="nativeAutoSmsMode">
+          <option value="queue">📥 صف تأیید هوشمند (خودکار بخواند، با تأیید شما ثبت شود)</option>
+          <option value="instant">⚡ ثبت کاملاً خودکار لحظه‌ای (بدون نیاز به کلیک)</option>
+          <option value="off">✋ دستی (غیرفعال)</option>
+        </select>
+        <p id="nativeAutoSmsModeHint" class="menu-note" style="margin:6px 0 10px;"></p>
+
+        <button type="button" class="btn-secondary full" id="btnReadRecentNativeSms">📥 خواندن پیامک‌های بانکی ۲ روز اخیر گوشی</button>
+      </div>
+    </div>
+
+    <!-- Native SMS Queue List -->
+    <div id="nativeSmsQueueCard" class="ledger-card native-sms-queue hidden">
+      <div class="native-sms-header" style="margin-bottom:8px;">
+        <strong>📩 صف پیامک‌های بانکی جدید (<span id="nativeSmsQueueCount">۰</span>)</strong>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-primary btn-sm" id="btnApproveAllNativeSms">✓ ثبت همه</button>
+          <button type="button" class="btn-ghost-sm" id="btnClearNativeSmsQueue" title="پاک کردن صف">🗑️</button>
+        </div>
+      </div>
+      <div id="nativeSmsQueueList" class="native-sms-list"></div>
+    </div>
+
+    <p class="menu-note">متن پیامک بانک را اینجا بچسبان؛ یا مستقیماً از کلیپ‌بورد بخوان و یا در اندروید پیامک را با دفترداری <strong>اشتراک‌گذاری (Share)</strong> کن.</p>
+    <div class="ledger-card sms-card">
+      <textarea id="smsInput" rows="4" placeholder="مثلاً: برداشت مبلغ 2,500,000 ریال از حساب ...1234 در تاریخ 1403/05/07 - موجودی: 45,000,000 ریال"></textarea>
+      <div class="sms-action-row">
+        <button type="button" class="btn-secondary" id="btnPasteParseSms" title="خواندن خودکار پیامک کپی‌شده از حافظه">📋 خواندن از کلیپ‌بورد</button>
+        <button type="button" class="btn-primary" id="btnParseSms">🔍 تجزیهٔ پیامک</button>
+      </div>
+    </div>
+
+    <div id="smsPreview" class="ledger-card hidden">
+      <p class="eyebrow" id="smsParseNote">نتیجهٔ تشخیص خودکار — در صورت نیاز اصلاح کن</p>
+      <div class="type-toggle">
+        <button type="button" class="type-btn income" data-smstype="income">واریز / درآمد</button>
+        <button type="button" class="type-btn expense active" data-smstype="expense">برداشت / هزینه</button>
+      </div>
+
+      <div class="form-field-group">
+        <div class="field-title-inline">
+          <span>مبلغ</span>
+          <span class="tx-unit-tag">(<span class="unit-label">ریال</span>)</span>
+        </div>
+        <input type="text" inputmode="numeric" id="smsAmount" placeholder="۰">
+      </div>
+
+      <!-- Searchable & Compact Account Picker for SMS -->
+      <div id="smsAccountWrap" class="acc-picker-group">
+        <label class="field-title">حساب مرتبط</label>
+        <div class="acc-picker-btn" id="smsAccountBtn" tabindex="0">
+          <span id="smsAccountBtnText">— بدون حساب (شخصی) —</span>
+          <span class="acc-picker-arrow">▾</span>
+        </div>
+        <div class="acc-picker-dropdown hidden" id="smsAccountDropdown">
+          <input type="search" class="acc-picker-search" id="smsAccountSearch" placeholder="🔍 جستجوی حساب..." autocomplete="off">
+          <div class="acc-picker-list" id="smsAccountList"></div>
+        </div>
+        <select id="smsAccount" class="hidden-select">
+          <option value="">— بدون حساب (شخصی) —</option>
+        </select>
+      </div>
+
+      <!-- Searchable & Compact Category Picker for SMS -->
+      <div id="smsCategoryWrap" class="acc-picker-group">
+        <label class="field-title">دسته‌بندی</label>
+        <div class="acc-picker-btn" id="smsCategoryBtn" tabindex="0">
+          <span id="smsCategoryBtnText">— انتخاب دسته‌بندی —</span>
+          <span class="acc-picker-arrow">▾</span>
+        </div>
+        <div class="acc-picker-dropdown hidden" id="smsCategoryDropdown">
+          <input type="search" class="acc-picker-search" id="smsCategorySearch" placeholder="🔍 جستجو یا افزودن دسته..." autocomplete="off">
+          <div class="acc-picker-list" id="smsCategoryList"></div>
+        </div>
+        <select id="smsCategory" class="hidden-select"></select>
+      </div>
+      <label id="smsCustomCategoryWrap" class="hidden">نام دستهٔ جدید
+        <input type="text" id="smsCategoryCustom" placeholder="مثلاً: اجاره">
+      </label>
+
+      <div class="form-row-2">
+        <label style="flex:2;">تاریخ (شمسی)
+          <div class="date-select-row">
+            <select id="smsDateY"></select>
+            <select id="smsDateM"></select>
+            <select id="smsDateD"></select>
+          </div>
+        </label>
+        <label style="flex:1;">ساعت
+          <input type="time" id="smsTime" class="tx-time-input">
+        </label>
+      </div>
+
+      <label>یادداشت
+        <input type="text" id="smsNote" placeholder="یادداشت (اختیاری)">
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="btnDiscardSms">انصراف</button>
+        <button type="button" class="btn-primary" id="btnConfirmSms">تأیید و ثبت تراکنش</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Floating Quick Action Button for Fast Transaction Entry -->
+<button id="fabQuickTx" class="fab-quick-tx" aria-label="ثبت سریع تراکنش" title="ثبت سریع تراکنش">+</button>
+
+<nav class="bottom-nav" id="bottomNav">
+  <button class="nav-btn active" data-nav="dashboard"><span class="nav-ic">◧</span>داشبورد</button>
+  <button class="nav-btn" data-nav="accounts"><span class="nav-ic">▤</span>حساب‌ها</button>
+  <button class="nav-btn" data-nav="transactions"><span class="nav-ic">↕</span>تراکنش‌ها</button>
+  <button class="nav-btn" data-nav="debts"><span class="nav-ic">👥</span>اشخاص</button>
+  <button class="nav-btn" data-nav="reports"><span class="nav-ic">◔</span>تحلیل و گزارش</button>
+  <button class="nav-btn" data-nav="sms"><span class="nav-ic">✉</span>پیامک</button>
+</nav>
+
+<!-- ACCOUNT MODAL -->
+<div id="modalAccount" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="accountModalTitle">حساب جدید</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <form id="accountForm" class="modal-body">
+      <input type="hidden" id="accId">
+      
+      <!-- Quick Import from Bank SMS / Balance SMS -->
+      <div id="accSmsImportWrap" class="acc-sms-import-box" style="margin-bottom:12px;padding:10px;background:var(--surface-sunken);border:1px dashed var(--rule);border-radius:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:12px;font-weight:700;color:var(--brand-teal);">📥 تکمیل خودکار اطلاعات از پیامک بانک</span>
+          <small style="color:var(--ink-muted);font-size:10.5px;">(اختیاری)</small>
+        </div>
+        <textarea id="accSmsInput" rows="2" style="font-size:12px;padding:6px 8px;margin-bottom:6px;" placeholder="متن پیامک بانک (حاوی موجودی، نام بانک یا شماره حساب) را اینجا بچسبانید..."></textarea>
+        <button type="button" class="btn-secondary btn-sm full" id="btnAccParseSms" style="font-size:11.5px;padding:6px;">🔍 خواندن پیامک و پر کردن فرم</button>
+      </div>
+
+      <label>عنوان حساب (مثلاً: ملی – حساب اصلی)
+        <input type="text" id="accLabel" required placeholder="عنوان حساب">
+      </label>
+      <label>نوع ارز حساب
+        <select id="accCurrency">
+          <optgroup label="ارزهای رایج">
+            <option value="IRR">ریال ایران (IRR)</option>
+            <option value="IRT">تومان (IRT)</option>
+            <option value="USD">دلار آمریکا (USD)</option>
+            <option value="EUR">یورو (EUR)</option>
+            <option value="AED">درهم امارات (AED)</option>
+          </optgroup>
+          <optgroup label="فلزات گرانبها">
+            <option value="GOLD">طلا (میلی‌گرم ۱۸ عیار)</option>
+            <option value="SILVER">نقره (گرم)</option>
+            <option value="COPPER">مس (گرم)</option>
+          </optgroup>
+          <optgroup label="ارزهای دیجیتال">
+            <option value="USDT">تتر (USDT)</option>
+            <option value="BTC">بیت‌کوین (BTC)</option>
+            <option value="ETH">اتریوم (ETH)</option>
+            <option value="TON">تون‌کوین (TON)</option>
+            <option value="TRX">ترون (TRX)</option>
+          </optgroup>
+        </select>
+      </label>
+      <div id="accRateWrap" class="acc-rate-box hidden">
+        <label>نرخ برابری هر واحد به ریال
+          <input type="text" inputmode="numeric" id="accIrrRate" placeholder="مثلاً: ۶۵۰,۰۰۰">
+        </label>
+        <p class="menu-note" id="accRateSubText">معادل ریالی ارزش حساب بر اساس این نرخ محاسبه خواهد شد.</p>
+        <div id="accRateHistoryWrap" class="acc-rate-history hidden">
+          <span class="sub-head" style="font-size:12px;margin:4px 0;">تاریخچه تغییرات نرخ:</span>
+          <div id="accRateHistoryList" class="rate-history-list"></div>
+        </div>
+      </div>
+      <label>نام بانک / صرافی / کیف‌پول
+        <input type="text" id="accBank" placeholder="نام بانک یا کیف‌پول">
+      </label>
+      <label>شمارهٔ حساب / شبا / آدرس
+        <input type="text" id="accNumber" placeholder="شماره حساب یا آدرس ولت">
+      </label>
+      <label class="form-field-group">
+        <span class="field-title" id="accInitialTitle">موجودی اولیه (<span id="accUnitLabel">ریال</span>)</span>
+        <input type="text" inputmode="numeric" id="accInitial" value="0" placeholder="۰">
+      </label>
+      <div id="accCurrentWrap" class="form-field-group hidden">
+        <span class="field-title">مانده فعلی حساب (<span id="accCurrentUnitLabel">ریال</span>) — ویرایش مستقیم</span>
+        <input type="text" inputmode="numeric" id="accCurrentBalanceInput" placeholder="۰">
+        <p class="menu-note">با تغییر این فیلد، مانده نهایی حساب بدون ثبت تراکنش جدید مستقیماً تنظیم می‌شود.</p>
+      </div>
+      <label>یادداشت
+        <textarea id="accNote" rows="2" placeholder="توضیحات (اختیاری)"></textarea>
+      </label>
+      <label class="acc-pin-checkbox-label">
+        <input type="checkbox" id="accIsPinned">
+        <span>📌 سنجاق (پین) کردن حساب در بالای فهرست</span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary hidden" id="btnOpenAccountHistory">📋 تاریخچه و گردش حساب</button>
+        <button type="button" class="btn-danger hidden" id="btnDeleteAccount">حذف حساب</button>
+        <button type="submit" class="btn-primary">ذخیره</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- TRANSACTION MODAL (WITH TRANSFER SUPPORT) -->
+<div id="modalTx" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="txModalTitle">تراکنش جدید</h3>
+      <div class="modal-head-actions">
+        <button type="button" class="icon-btn icon-btn-sm" id="btnVoiceInModal" aria-label="ورودی صوتی" title="ورودی صوتی">🎙️</button>
+        <button class="icon-btn" data-close>✕</button>
+      </div>
+    </div>
+    <form id="txForm" class="modal-body">
+      <input type="hidden" id="txId">
+      <div class="type-toggle">
+        <button type="button" class="type-btn income" data-type="income">واریز / درآمد</button>
+        <button type="button" class="type-btn expense active" data-type="expense">برداشت / هزینه</button>
+        <button type="button" class="type-btn transfer" data-type="transfer">انتقال ⇄</button>
+      </div>
+      <div class="form-field-group">
+        <label for="txAmount" class="field-title-inline">
+          <span>مبلغ</span>
+          <span class="tx-unit-tag">(<span id="txAmountUnitLabel" class="unit-label">ریال</span>)</span>
+        </label>
+        <input type="text" inputmode="numeric" id="txAmount" required placeholder="۰">
+        <span id="txAmountCurrencyHint" class="menu-note hidden"></span>
+      </div>
+      <!-- Searchable & Compact Account Picker for Source Account -->
+      <div id="txAccountSourceWrap" class="acc-picker-group">
+        <label class="field-title">حساب مبدأ</label>
+        <div class="acc-picker-btn" id="txAccountBtn" tabindex="0">
+          <span id="txAccountBtnText">— بدون حساب (شخصی) —</span>
+          <span class="acc-picker-arrow">▾</span>
+        </div>
+        <div class="acc-picker-dropdown hidden" id="txAccountDropdown">
+          <input type="search" class="acc-picker-search" id="txAccountSearch" placeholder="🔍 جستجوی حساب..." autocomplete="off">
+          <div class="acc-picker-list" id="txAccountList"></div>
+        </div>
+        <select id="txAccount" class="hidden-select">
+          <option value="">— بدون حساب (شخصی) —</option>
+        </select>
+      </div>
+
+      <!-- Searchable & Compact Account Picker for Destination Account -->
+      <div id="txAccountDestWrap" class="acc-picker-group hidden">
+        <label class="field-title">حساب مقصد</label>
+        <div class="acc-picker-btn" id="txToAccountBtn" tabindex="0">
+          <span id="txToAccountBtnText">— انتخاب حساب مقصد —</span>
+          <span class="acc-picker-arrow">▾</span>
+        </div>
+        <div class="acc-picker-dropdown hidden" id="txToAccountDropdown">
+          <input type="search" class="acc-picker-search" id="txToAccountSearch" placeholder="🔍 جستجوی حساب مقصد..." autocomplete="off">
+          <div class="acc-picker-list" id="txToAccountList"></div>
+        </div>
+        <select id="txToAccount" class="hidden-select">
+          <option value="">— انتخاب حساب مقصد —</option>
+        </select>
+      </div>
+
+      <!-- Transfer Fee Field (Optional - Deducted from Source Account) -->
+      <div id="txTransferFeeWrap" class="form-field-group hidden">
+        <div class="field-title-inline">
+          <span>کارمزد انتقال (کسر از حساب مبدأ)</span>
+          <span class="tx-unit-tag">(<span id="txTransferFeeUnitLabel" class="unit-label">ریال</span>)</span>
+        </div>
+        <input type="text" inputmode="numeric" id="txTransferFee" placeholder="۰ (در صورت داشتن کارمزد وارد کنید)">
+        <p class="menu-note">این مبلغ علاوه بر مبلغ انتقال، از حساب مبدأ کسر خواهد شد.</p>
+      </div>
+
+      <!-- Searchable & Compact Category Picker -->
+      <div id="txCategoryWrap" class="acc-picker-group">
+        <label class="field-title">دسته‌بندی</label>
+        <div class="acc-picker-btn" id="txCategoryBtn" tabindex="0">
+          <span id="txCategoryBtnText">— انتخاب دسته‌بندی —</span>
+          <span class="acc-picker-arrow">▾</span>
+        </div>
+        <div class="acc-picker-dropdown hidden" id="txCategoryDropdown">
+          <input type="search" class="acc-picker-search" id="txCategorySearch" placeholder="🔍 جستجو یا افزودن دسته..." autocomplete="off">
+          <div class="acc-picker-list" id="txCategoryList"></div>
+        </div>
+        <select id="txCategory" class="hidden-select"></select>
+      </div>
+      <label id="customCategoryWrap" class="hidden">نام دستهٔ جدید
+        <input type="text" id="txCategoryCustom" placeholder="مثلاً: اجاره">
+      </label>
+      <div class="form-row-2">
+        <label style="flex:2;">تاریخ (شمسی)
+          <div class="date-select-row">
+            <select id="txDateY"></select>
+            <select id="txDateM"></select>
+            <select id="txDateD"></select>
+          </div>
+        </label>
+        <label style="flex:1;">ساعت
+          <input type="time" id="txTime" class="tx-time-input">
+        </label>
+      </div>
+      <label>یادداشت
+        <input type="text" id="txNote" placeholder="توضیح کوتاه (اختیاری)">
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn-danger hidden" id="btnDeleteTx">حذف تراکنش</button>
+        <button type="submit" class="btn-primary">ذخیره</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ACCOUNT TRANSACTION HISTORY MODAL (WITH BALANCE BEFORE & AFTER) -->
+<div id="modalAccountHistory" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 id="accHistoryTitle">گردش و تاریخچه حساب</h3>
+        <p id="accHistorySub" class="menu-note" style="margin:2px 0 0;font-size:12px;"></p>
+      </div>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="accHistorySummary" class="acc-hist-summary"></div>
+      <div id="accHistoryList" class="acc-hist-list"></div>
+      <p id="accHistoryEmpty" class="empty-state hidden">هنوز تراکنشی برای این حساب ثبت نشده است.</p>
+    </div>
+  </div>
+</div>
+
+<!-- MENU / BACKUP SHEET -->
+<!-- CONFIRM MODAL (replaces native browser confirm()) -->
+<div id="modalConfirm" class="modal-overlay hidden">
+  <div class="modal confirm-modal">
+    <div class="modal-body">
+      <p id="confirmTitle" class="confirm-title hidden"></p>
+      <p id="confirmMessage" class="confirm-message"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="confirmCancelBtn">انصراف</button>
+        <button type="button" class="btn-primary" id="confirmOkBtn">تأیید</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modalMenu" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>پشتیبان‌گیری و تنظیمات</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="menu-note">همهٔ اطلاعات به‌صورت محلی روی همین دستگاه ذخیره می‌شود. فایل پشتیبان شما با کلید امنیتی (پین ورود) رمزنگاری (AES-GCM) خواهد شد.</p>
+      <button class="btn-secondary full" id="btnExport">🔒 خروجی پشتیبان رمزنگاری‌شده (JSON)</button>
+      <label class="btn-secondary full file-label">
+        🔓 بازیابی از فایل پشتیبان رمزنگاری‌شده
+        <input type="file" id="importFile" accept="application/json" hidden>
+      </label>
+      <button class="btn-secondary full" id="btnOpenChangePin">تغییر پین</button>
+      <button class="btn-secondary full" id="btnSetupBiometrics">تنظیم ورود با اثر انگشت / چهره (بیومتریک)</button>
+      <button type="button" class="btn-secondary full" id="btnOpenCategories">🏷️ مدیریت دسته‌بندی‌ها</button>
+      <button type="button" class="btn-secondary full" id="btnMenuPwaInstall" style="color:var(--brand-teal);font-weight:700;">📲 نصب اپلیکیشن دفترداری روی گوشی (PWA)</button>
+      <button type="button" class="btn-secondary full" id="btnHardResetCacheMenu">🧹 پاکسازی کش مرورگر و دریافت نسخه جدید برنامه</button>
+
+      <div id="changePinPanel" class="change-pin-panel hidden">
+        <label>پین فعلی
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" id="cpCurrent" maxlength="6" placeholder="••••">
+        </label>
+        <label>پین جدید
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" id="cpNew1" maxlength="6" placeholder="••••">
+        </label>
+        <label>تکرار پین جدید
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" id="cpNew2" maxlength="6" placeholder="••••">
+        </label>
+        <p id="cpError" class="lock-error hidden">مقادیر درست نیست</p>
+        <button class="btn-primary full" id="btnSaveNewPin">ذخیرهٔ پین جدید</button>
+      </div>
+
+      <button class="btn-danger full" id="btnWipe">پاک‌کردن کامل اطلاعات</button>
+    </div>
+  </div>
+</div>
+
+<!-- CATEGORY MANAGEMENT MODAL -->
+<div id="modalCategories" class="modal-overlay hidden">
+  <div class="modal" style="max-width: 460px;">
+    <div class="modal-head">
+      <h3>مدیریت دسته‌بندی‌ها</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="type-toggle" style="margin-bottom:10px;">
+        <button type="button" class="type-btn expense active" id="catTabExpense" data-cattype="expense">برداشت / هزینه</button>
+        <button type="button" class="type-btn income" id="catTabIncome" data-cattype="income">واریز / درآمد</button>
+      </div>
+      <div class="cat-add-row">
+        <input type="text" id="newCatNameInput" placeholder="نام دسته‌بندی جدید...">
+        <button type="button" class="btn-primary" id="btnAddNewCat">+ افزودن</button>
+      </div>
+      <div id="catManageList" class="cat-manage-list"></div>
+      <p id="catManageEmpty" class="empty-state hidden">دسته‌بندی‌ای وجود ندارد.</p>
+    </div>
+  </div>
+</div>
+
+<!-- DEBT / CONTACT MODAL -->
+<div id="modalDebt" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="debtModalTitle">ثبت بدهی / طلب</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <form id="debtForm" class="modal-body">
+      <input type="hidden" id="debtId">
+      <div class="type-toggle">
+        <button type="button" class="type-btn receivable active" data-debttype="receivable">طلب من از شخص (بستانکاری)</button>
+        <button type="button" class="type-btn payable" data-debttype="payable">بدهی من به شخص</button>
+      </div>
+
+      <label>نام شخص یا طرف‌حساب
+        <input type="text" id="debtPersonName" required placeholder="مثلاً: محمد حسینی">
+      </label>
+
+      <div class="form-field-group">
+        <div class="field-title-inline">
+          <span>مبلغ کل</span>
+          <span class="tx-unit-tag">(<span class="unit-label">ریال</span>)</span>
+        </div>
+        <input type="text" inputmode="numeric" id="debtAmount" required placeholder="۰">
+      </div>
+
+      <!-- Searchable & Compact Account Picker for Debt (Optional) -->
+      <div id="debtAccountWrap" class="acc-picker-group">
+        <label class="field-title">حساب بانکی مرتبط (اختیاری)</label>
+        <div class="acc-picker-btn" id="debtAccountBtn" tabindex="0">
+          <span id="debtAccountBtnText">— بدون حساب (شخصی) —</span>
+          <span class="acc-picker-arrow">▾</span>
+        </div>
+        <div class="acc-picker-dropdown hidden" id="debtAccountDropdown">
+          <input type="search" class="acc-picker-search" id="debtAccountSearch" placeholder="🔍 جستجوی حساب..." autocomplete="off">
+          <div class="acc-picker-list" id="debtAccountList"></div>
+        </div>
+        <select id="debtAccount" class="hidden-select">
+          <option value="">— بدون حساب (شخصی) —</option>
+        </select>
+      </div>
+
+      <!-- Optional Due Date Checkbox & Container -->
+      <div class="form-field-group">
+        <label class="checkbox-label" style="margin-bottom:6px;">
+          <input type="checkbox" id="debtHasDueDate">
+          <span>دارای تاریخ سررسید / بازپرداخت</span>
+        </label>
+        <div id="debtDueDateWrap" class="hidden">
+          <div class="date-select-row">
+            <select id="debtDueY"></select>
+            <select id="debtDueM"></select>
+            <select id="debtDueD"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phased Payments / Installments History (Visible when editing) -->
+      <div id="debtPaymentsSection" class="debt-payments-section hidden">
+        <div class="debt-pay-head">
+          <div>
+            <h4 style="margin:0;font-size:13px;font-weight:700;">پرداخت‌های مرحله‌ای و اقساط</h4>
+            <p id="debtPaySummaryText" class="menu-note" style="margin:2px 0 0;font-size:11.5px;"></p>
+          </div>
+          <button type="button" class="btn-sm btn-secondary" id="btnAddDebtPayment">+ ثبت پرداخت مرحله‌ای</button>
+        </div>
+        <div id="debtPaymentsList" class="debt-payments-list"></div>
+      </div>
+
+      <div class="form-field-group" id="debtPaidWrap">
+        <div class="field-title-inline">
+          <span>مبلغ تسویه شده تاکنون</span>
+          <span class="tx-unit-tag">(<span class="unit-label">ریال</span>)</span>
+        </div>
+        <input type="text" inputmode="numeric" id="debtPaidAmount" value="0" placeholder="۰">
+      </div>
+
+      <label>توضیحات و بابت
+        <textarea id="debtNote" rows="2" placeholder="مثلاً: قرض‌الحسنه بابت خرید قطعات"></textarea>
+      </label>
+
+      <label class="checkbox-label">
+        <input type="checkbox" id="debtIsSettled">
+        <span>این حساب کاملاً تسویه شده است</span>
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-danger hidden" id="btnDeleteDebt">حذف</button>
+        <button type="submit" class="btn-primary">ذخیره</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: ADD PHASED PAYMENT / INSTALLMENT -->
+<div id="modalDebtPayment" class="modal-overlay hidden" style="z-index: 60;">
+  <div class="modal" style="max-width: 440px;">
+    <div class="modal-head">
+      <h3 id="debtPaymentModalTitle">ثبت پرداخت مرحله‌ای (قسط)</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <form id="debtPaymentForm" class="modal-body">
+      <p id="debtPaymentPersonSub" class="menu-note" style="margin:0 0 6px;font-weight:600;"></p>
+      
+      <div class="form-field-group">
+        <div class="field-title-inline">
+          <span>مبلغ پرداختی این مرحله</span>
+          <span class="tx-unit-tag">(<span class="unit-label">ریال</span>)</span>
+        </div>
+        <input type="text" inputmode="numeric" id="debtPayAmount" required placeholder="۰">
+      </div>
+
+      <div class="form-row-2">
+        <label style="flex:2;">تاریخ پرداخت (شمسی)
+          <div class="date-select-row">
+            <select id="debtPayDateY"></select>
+            <select id="debtPayDateM"></select>
+            <select id="debtPayDateD"></select>
+          </div>
+        </label>
+        <label style="flex:1;">ساعت
+          <input type="time" id="debtPayTime" class="tx-time-input">
+        </label>
+      </div>
+
+      <!-- Searchable & Compact Account Picker for Payment -->
+      <div id="debtPayAccountWrap" class="acc-picker-group">
+        <label class="field-title">حساب بانکی (اختیاری)</label>
+        <div class="acc-picker-btn" id="debtPayAccountBtn" tabindex="0">
+          <span id="debtPayAccountBtnText">— بدون حساب (شخصی) —</span>
+          <span class="acc-picker-arrow">▾</span>
+        </div>
+        <div class="acc-picker-dropdown hidden" id="debtPayAccountDropdown">
+          <input type="search" class="acc-picker-search" id="debtPayAccountSearch" placeholder="🔍 جستجوی حساب..." autocomplete="off">
+          <div class="acc-picker-list" id="debtPayAccountList"></div>
+        </div>
+        <select id="debtPayAccount" class="hidden-select">
+          <option value="">— بدون حساب (شخصی) —</option>
+        </select>
+      </div>
+
+      <label class="checkbox-label" id="debtPaySyncTxWrap">
+        <input type="checkbox" id="debtPaySyncTx" checked>
+        <span id="debtPaySyncTxLabel">ثبت همزمان این پرداخت در تراکنش‌های حساب انتخابی</span>
+      </label>
+
+      <label>توضیح / بابت این قسط
+        <input type="text" id="debtPayNote" placeholder="مثلاً: قسط اول / چک شماره ۱۲۳">
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="btnCancelDebtPayment">انصراف</button>
+        <button type="submit" class="btn-primary">ثبت پرداخت</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- CHEQUE MODAL (دفترچه چک صیادی) -->
+<div id="modalCheck" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="checkModalTitle">ثبت چک جدید</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <form id="checkForm" class="modal-body">
+      <input type="hidden" id="checkId">
+      
+      <div class="type-toggle">
+        <button type="button" class="type-btn receivable active" id="checkTypeReceivable" data-type="receivable">چک دریافتی (از دیگران)</button>
+        <button type="button" class="type-btn payable" id="checkTypePayable" data-type="payable">چک پرداختی (عهدهٔ شما)</button>
+      </div>
+
+      <div class="form-field-group">
+        <label for="checkAmount" class="field-title-inline">
+          <span>مبلغ چک</span>
+          <span class="tx-unit-tag">(<span class="unit-label">ریال</span>)</span>
+        </label>
+        <input type="text" inputmode="numeric" id="checkAmount" required placeholder="۰">
+      </div>
+
+      <label id="checkPersonLabel">طرف حساب (صادرکننده / دریافت‌کننده)
+        <input type="text" id="checkPerson" required placeholder="نام صادرکننده یا دریافت‌کننده چک">
+      </label>
+
+      <div class="form-row-2">
+        <label style="flex:1;">نام بانک و شعبه
+          <input type="text" id="checkBank" placeholder="مثلاً: ملت مرکزی">
+        </label>
+        <label style="flex:1;">شناسه ۱۶ رقمی صیاد
+          <input type="text" inputmode="numeric" maxlength="20" id="checkSayad" placeholder="شناسه صیادی (اختیاری)">
+        </label>
+      </div>
+
+      <div class="form-field-group">
+        <span class="field-title">تاریخ سررسید چک (شمسی)</span>
+        <div class="date-select-row">
+          <select id="checkDueY"></select>
+          <select id="checkDueM"></select>
+          <select id="checkDueD"></select>
+        </div>
+      </div>
+
+      <!-- Searchable & Compact Account Picker for Cheque -->
+      <div id="checkAccountWrap" class="acc-picker-group">
+        <label class="field-title">حساب بانکی متصل (اختیاری)</label>
+        <div class="acc-picker-btn" id="checkAccountBtn" tabindex="0">
+          <span id="checkAccountBtnText">— بدون حساب (شخصی) —</span>
+          <span class="acc-picker-arrow">▾</span>
+        </div>
+        <div class="acc-picker-dropdown hidden" id="checkAccountDropdown">
+          <input type="search" class="acc-picker-search" id="checkAccountSearch" placeholder="🔍 جستجوی حساب..." autocomplete="off">
+          <div class="acc-picker-list" id="checkAccountList"></div>
+        </div>
+        <select id="checkAccount" class="hidden-select">
+          <option value="">— بدون حساب (شخصی) —</option>
+        </select>
+      </div>
+
+      <label>وضعیت چک
+        <select id="checkStatus">
+          <option value="pending">در جریان (پاس نشده / نزد صندوق یا در گردش)</option>
+          <option value="cleared">پاس شده (وصول و تسویه شده)</option>
+          <option value="bounced">برگشت خورده</option>
+        </select>
+      </label>
+
+      <label>بابت / توضیح
+        <input type="text" id="checkNote" placeholder="بابت فاکتور خرید، قرض، ضمانت و ... (اختیاری)">
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-danger hidden" id="btnDeleteCheck">حذف چک</button>
+        <button type="button" class="btn-secondary" data-close>انصراف</button>
+        <button type="submit" class="btn-primary">ذخیره چک</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- PWA INSTALL GUIDE MODAL (FOR IOS / SAFARI) -->
+<div id="modalPwaInstallGuide" class="modal-overlay hidden">
+  <div class="modal" style="max-width: 440px;">
+    <div class="modal-head">
+      <h3>راهنمای نصب اپلیکیشن در آیفون (iOS)</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <div class="modal-body" style="font-size:13.5px;line-height:1.75;">
+      <p style="margin-bottom:12px;color:var(--ink);">در مرورگر Safari به سادگی می‌توانید دفترداری را مانند یک اپلیکیشن کاملاً نیتیو و بدون نوار آدرس روی صفحه اصلی نصب کنید:</p>
+      <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;padding:8px;background:var(--surface-sunken);border-radius:10px;">
+        <span style="font-size:20px;padding:4px 6px;">1️⃣</span>
+        <div>در نوار ابزار پایین مرورگر Safari، دکمهٔ <strong>اشتراک‌گذاری (Share)</strong> را لمس کنید (آیکون مربع همراه با فلش رو به بالا ⎋).</div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;padding:8px;background:var(--surface-sunken);border-radius:10px;">
+        <span style="font-size:20px;padding:4px 6px;">2️⃣</span>
+        <div>در منوی باز شده به سمت پایین اسکرول کرده و گزینه <strong>Add to Home Screen (افزودن به صفحه اصلی)</strong> را انتخاب کنید.</div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:14px;padding:8px;background:var(--surface-sunken);border-radius:10px;">
+        <span style="font-size:20px;padding:4px 6px;">3️⃣</span>
+        <div>در بالای صفحه سمت راست روی دکمهٔ <strong>Add (افزودن)</strong> بزنید. آیکون دفترداری فوراً به صفحه اصلی اضافه شده و آفلاین کار می‌کند!</div>
+      </div>
+      <button type="button" class="btn-primary full" data-close>متوجه شدم</button>
+    </div>
+  </div>
+</div>
+
+<!-- BUDGET MODAL -->
+<div id="modalBudget" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>تعیین سقف بودجهٔ ماهانه</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <form id="budgetForm" class="modal-body">
+      <p class="menu-note">برای هر دسته از هزینه‌ها می‌توانید سقف ماهانه تعیین کنید. در صورت رسیدن به ۸۰٪ یا عبور از سقف به شما هشدار داده می‌شود.</p>
+      <label>دسته‌بندی هزینه
+        <select id="budgetCategory" required></select>
+      </label>
+      <label>سقف مجاز ماهانه (<span class="unit-label">ریال</span>)
+        <input type="text" inputmode="numeric" id="budgetLimit" required placeholder="مثلاً: ۵۰,۰۰۰,۰۰۰">
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" data-close>انصراف</button>
+        <button type="submit" class="btn-primary">ثبت سقف بودجه</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- VOICE INPUT MODAL -->
+<div id="modalVoice" class="modal-overlay hidden">
+  <div class="modal voice-modal">
+    <div class="modal-head">
+      <h3>ثبت صوتی تراکنش</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <div class="modal-body voice-modal-body">
+      <div class="voice-mic-wrap">
+        <div id="voicePulse" class="voice-pulse"></div>
+        <button type="button" id="btnVoiceToggle" class="voice-mic-circle" aria-label="شروع یا توقف ضبط">
+          🎙️
+        </button>
+      </div>
+      <p id="voiceStatus" class="voice-status">در حال گوش دادن... بفرمایید</p>
+      <div class="voice-live-box">
+        <p id="voiceLiveText" class="voice-live-text">در انتظار صحبت شما...</p>
+      </div>
+      <p class="voice-hint">💡 مثلاً بگویید: «پنجاه هزار تومان خرید سوپرمارکت» یا «دو میلیون تومان حقوق»</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="btnCancelVoice">انصراف</button>
+        <button type="button" class="btn-primary" id="btnProcessVoice">تأیید و بازبینی</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CLOUD SYNC MODAL -->
+<div id="modalSync" class="modal-overlay hidden">
+  <div class="modal sync-modal">
+    <div class="modal-head">
+      <h3>همگام‌سازی ابری و چنددستگاهی</h3>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <div class="modal-body sync-modal-body">
+      <!-- Host URL setting for Native APK -->
+      <div id="syncServerUrlWrap" class="ledger-card hidden" style="margin-bottom:10px;padding:10px;">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">🌐 آدرس هاست / سرور همگام‌سازی (مخصوص نسخه APK)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="url" id="syncServerUrlInput" dir="ltr" placeholder="https://yourdomain.com/daftardari" style="flex:1;font-size:12px;">
+          <button type="button" class="btn-primary btn-sm" id="btnSaveServerUrl">ذخیره</button>
+        </div>
+        <p class="menu-note" style="margin:4px 0 0;font-size:11px;">آدرس دقیق سایتی که فایل‌های برنامه روی آن آپلود شده است را وارد کنید.</p>
+      </div>
+
+      <!-- Sync Status Box -->
+      <div class="ledger-card sync-status-card">
+        <div class="sync-status-row">
+          <div class="sync-badge-wrap">
+            <span id="syncStatusBadge" class="sync-pill offline">⚪ آفلاین</span>
+          </div>
+          <p id="syncLastTime" class="sync-last-time">آخرین همگام‌سازی: هنوز انجام نشده</p>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+          <button type="button" class="btn-primary full" id="btnManualSync">🔄 همگام‌سازی تغییرات اخیر</button>
+          <button type="button" class="btn-secondary full" id="btnForceFullSync">📥 دریافت کامل همه حساب‌ها و داده‌ها از سرور</button>
+          <button type="button" class="btn-secondary full" id="btnHardResetCache">🧹 پاکسازی کش مرورگر و دریافت نسخه جدید</button>
+        </div>
+      </div>
+
+      <!-- Logged-in Panel -->
+      <div id="syncUserPanel" class="sync-user-panel hidden">
+        <p class="sync-logged-as">وارد شده به عنوان: <strong id="syncUsername">...</strong></p>
+        <p class="menu-note">تمام تغییرات این دستگاه به‌صورت خودکار با هاست و سایر دستگاه‌های شما همگام می‌شود.</p>
+        <button type="button" class="btn-secondary full" id="btnLogoutSync" style="color:var(--danger, #dc2626); margin-top:8px;">خروج از حساب ابری</button>
+      </div>
+
+      <!-- Auth Panel (Login / Register) -->
+      <div id="syncAuthPanel" class="sync-auth-panel">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" id="tabLogin">ورود به حساب</button>
+          <button type="button" class="auth-tab" id="tabRegister">ثبت‌نام جدید</button>
+        </div>
+        <form id="syncAuthForm" class="auth-form">
+          <label>نام کاربری
+            <input type="text" id="authUsername" required autocomplete="username" placeholder="مثلاً: ali_ledger">
+          </label>
+          <label>رمز عبور
+            <input type="password" id="authPassword" required autocomplete="current-password" placeholder="حداقل ۶ کاراکتر">
+          </label>
+          <p id="authError" class="lock-error hidden"></p>
+          <button type="submit" class="btn-primary full" id="btnAuthSubmit">ورود</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=22"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Daftardari" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#1F6F5C</item>
+        <item name="android:navigationBarColor">#F6F3EC</item>
+    </style>
+</resources>
